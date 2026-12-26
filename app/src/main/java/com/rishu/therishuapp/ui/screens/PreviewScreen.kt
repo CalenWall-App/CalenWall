@@ -81,8 +81,9 @@ fun PreviewScreen(viewModel: MainViewModel) {
                 .background(Color(0xFFFAFAFA)),
             contentAlignment = Alignment.Center
         ) {
-            if (previewBitmap != null) {
-                val imageBitmap = remember(previewBitmap) { previewBitmap.asImageBitmap() }
+            val bmp = previewBitmap
+            if (bmp != null) {
+                val imageBitmap = remember(bmp) { bmp.asImageBitmap() }
                 Image(
                     bitmap = imageBitmap,
                     contentDescription = "Wallpaper Preview",
