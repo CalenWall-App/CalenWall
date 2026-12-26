@@ -3,7 +3,42 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Title bar ("class schedule") -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M30,32h48c3.3,0 6,2.7 6,6v38c0,3.3 -2.7,6 -6,6H30c-3.3,0 -6,-2.7 -6,-6V38C24,34.7 26.7,32 30,32zM30,44v32h48V44H30zM36,24h6v10h-6zM66,24h6v10h-6zM36,50h14v10H36zM56,50h16v18H56zM36,64h14v8H36z" />
+        android:fillColor="#4E6851"
+        android:pathData="M34,27h40a2,2 0 0,1 2,2v1a2,2 0 0,1 -2,2h-40a2,2 0 0,1 -2,-2v-1a2,2 0 0,1 2,-2z" />
+    <!-- Grid top rule -->
+    <path
+        android:fillColor="#94A396"
+        android:pathData="M28,36h52v1.5h-52z" />
+
+    <!-- Column 1 (MON): break + tall afternoon block -->
+    <path
+        android:fillColor="#D1D5DB"
+        android:pathData="M30,52h10a2.5,2.5 0 0,1 2.5,2.5v3a2.5,2.5 0 0,1 -2.5,2.5h-10a2.5,2.5 0 0,1 -2.5,-2.5v-3a2.5,2.5 0 0,1 2.5,-2.5z" />
+    <path
+        android:fillColor="#517A53"
+        android:pathData="M30,63h10a2.5,2.5 0 0,1 2.5,2.5v11a2.5,2.5 0 0,1 -2.5,2.5h-10a2.5,2.5 0 0,1 -2.5,-2.5v-11a2.5,2.5 0 0,1 2.5,-2.5z" />
+
+    <!-- Column 2 (TUE): morning + long mid + break -->
+    <path
+        android:fillColor="#517A53"
+        android:pathData="M48.5,41h11a2.5,2.5 0 0,1 2.5,2.5v5a2.5,2.5 0 0,1 -2.5,2.5h-11a2.5,2.5 0 0,1 -2.5,-2.5v-5a2.5,2.5 0 0,1 2.5,-2.5z" />
+    <path
+        android:fillColor="#517A53"
+        android:pathData="M48.5,53.5h11a2.5,2.5 0 0,1 2.5,2.5v10a2.5,2.5 0 0,1 -2.5,2.5h-11a2.5,2.5 0 0,1 -2.5,-2.5v-10a2.5,2.5 0 0,1 2.5,-2.5z" />
+    <path
+        android:fillColor="#D1D5DB"
+        android:pathData="M48.5,71h11a2.5,2.5 0 0,1 2.5,2.5v3a2.5,2.5 0 0,1 -2.5,2.5h-11a2.5,2.5 0 0,1 -2.5,-2.5v-3a2.5,2.5 0 0,1 2.5,-2.5z" />
+
+    <!-- Column 3 (WED): top + break + bottom -->
+    <path
+        android:fillColor="#517A53"
+        android:pathData="M68,41h10a2.5,2.5 0 0,1 2.5,2.5v9a2.5,2.5 0 0,1 -2.5,2.5h-10a2.5,2.5 0 0,1 -2.5,-2.5v-9a2.5,2.5 0 0,1 2.5,-2.5z" />
+    <path
+        android:fillColor="#D1D5DB"
+        android:pathData="M68,57.5h10a2.5,2.5 0 0,1 2.5,2.5v2.5a2.5,2.5 0 0,1 -2.5,2.5h-10a2.5,2.5 0 0,1 -2.5,-2.5v-2.5a2.5,2.5 0 0,1 2.5,-2.5z" />
+    <path
+        android:fillColor="#517A53"
+        android:pathData="M68,67.5h10a2.5,2.5 0 0,1 2.5,2.5v6.5a2.5,2.5 0 0,1 -2.5,2.5h-10a2.5,2.5 0 0,1 -2.5,-2.5v-6.5a2.5,2.5 0 0,1 2.5,-2.5z" />
 </vector>
