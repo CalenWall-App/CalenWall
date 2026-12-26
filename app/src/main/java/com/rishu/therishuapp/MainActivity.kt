@@ -4,14 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Palette
@@ -29,9 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rishu.therishuapp.ui.MainViewModel
@@ -39,6 +34,7 @@ import com.rishu.therishuapp.ui.screens.CalendarsScreen
 import com.rishu.therishuapp.ui.screens.CustomizeScreen
 import com.rishu.therishuapp.ui.screens.PreviewScreen
 import com.rishu.therishuapp.ui.theme.TheRishuAppTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,7 +60,8 @@ fun TheRishuAppRoot(viewModel: MainViewModel = viewModel()) {
     val isBusy by viewModel.isBusy.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
+    val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(statusMessage) {
@@ -82,39 +79,34 @@ fun TheRishuAppRoot(viewModel: MainViewModel = viewModel()) {
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
+                    selected = pagerState.currentPage == 0,
+                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
                     icon = { Icon(Icons.Default.Wallpaper, contentDescription = null) },
                     label = { Text("Preview") }
                 )
                 NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
+                    selected = pagerState.currentPage == 1,
+                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
                     icon = { Icon(Icons.Default.Palette, contentDescription = null) },
                     label = { Text("Customize") }
                 )
                 NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
+                    selected = pagerState.currentPage == 2,
+                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(2) } },
                     icon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
                     label = { Text("Calendars") }
                 )
             }
         }
     ) { innerPadding ->
-        AnimatedContent(
-            targetState = selectedTab,
-            modifier = Modifier.padding(innerPadding),
-            transitionSpec = {
-                val direction = if (targetState > initialState) 1 else -1
-                (slideInHorizontally(animationSpec = tween(260)) { it / 3 * direction } +
-                    fadeIn(animationSpec = tween(260))) togetherWith
-                    (slideOutHorizontally(animationSpec = tween(220)) { -it / 3 * direction } +
-                        fadeOut(animationSpec = tween(220)))
-            },
-            label = "tabTransition"
-        ) { tab ->
-            when (tab) {
+        HorizontalPager(
+            state = pagerState,
+            beyondViewportPageCount = 2,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) { page ->
+            when (page) {
                 0 -> PreviewScreen(
                     viewModel = viewModel,
                     config = config,

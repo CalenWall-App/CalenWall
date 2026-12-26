@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,7 +33,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +61,8 @@ fun PreviewScreen(
     previewBitmap: android.graphics.Bitmap?,
     isBusy: Boolean
 ) {
+    var pendingConfirmAction by remember { mutableStateOf<String?>(null) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -78,12 +86,13 @@ fun PreviewScreen(
         ) {
             Crossfade(
                 targetState = previewBitmap,
-                animationSpec = tween(220),
+                animationSpec = tween(180),
                 label = "previewCrossfade"
             ) { bmp ->
                 if (bmp != null) {
+                    val imageBitmap = remember(bmp) { bmp.asImageBitmap() }
                     Image(
-                        bitmap = bmp.asImageBitmap(),
+                        bitmap = imageBitmap,
                         contentDescription = "Wallpaper Preview",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Fit
@@ -116,7 +125,7 @@ fun PreviewScreen(
 
         // Primary Actions
         Button(
-            onClick = { viewModel.syncAndApply(applyWallpaper = true) },
+            onClick = { pendingConfirmAction = "sync_apply" },
             enabled = !isBusy,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -132,7 +141,7 @@ fun PreviewScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(
-                onClick = { viewModel.applyCurrentWallpaper() },
+                onClick = { pendingConfirmAction = "apply_only" },
                 enabled = !isBusy,
                 modifier = Modifier.weight(1f)
             ) {
@@ -189,5 +198,32 @@ fun PreviewScreen(
                 }
             }
         }
+    }
+
+    pendingConfirmAction?.let { action ->
+        AlertDialog(
+            onDismissRequest = { pendingConfirmAction = null },
+            title = { Text("Apply Wallpaper?") },
+            text = {
+                Text("This will update your ${config.targetScreen.label.lowercase()} wallpaper with your current CalenWall schedule.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingConfirmAction = null
+                    if (action == "sync_apply") {
+                        viewModel.syncAndApply(applyWallpaper = true)
+                    } else {
+                        viewModel.applyCurrentWallpaper()
+                    }
+                }) {
+                    Text("Apply")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingConfirmAction = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }

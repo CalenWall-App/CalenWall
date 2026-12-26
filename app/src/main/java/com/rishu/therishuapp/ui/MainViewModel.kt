@@ -17,11 +17,13 @@ import com.rishu.therishuapp.sync.CalendarSyncRepository
 import com.rishu.therishuapp.sync.DeviceCalendarInfo
 import com.rishu.therishuapp.sync.WallpaperSyncWorker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -59,9 +61,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
-    init {
+    @OptIn(FlowPreview::class)
+    private fun startPreviewRenderer() {
         viewModelScope.launch {
             combine(wallpaperConfig, events) { cfg, evs -> cfg to evs }
+                .debounce(100)
                 .collect { (cfg, evs) ->
                     val bmp = withContext(Dispatchers.Default) {
                         val (realW, realH) = ScheduleWallpaperRenderer.getRealScreenSize(getApplication())
@@ -76,6 +80,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _previewBitmap.value = bmp
                 }
         }
+    }
+
+    init {
+        startPreviewRenderer()
         refreshDeviceCalendars()
     }
 

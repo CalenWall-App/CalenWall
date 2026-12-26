@@ -49,6 +49,7 @@ class WallpaperSyncWorker(
                 safeInterval,
                 TimeUnit.MINUTES
             )
+                .setInitialDelay(safeInterval, TimeUnit.MINUTES)
                 .setConstraints(constraints)
                 .build()
 

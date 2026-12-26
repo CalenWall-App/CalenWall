@@ -112,7 +112,7 @@ data class CalendarSourcesConfig(
     val useGoogleRestApi: Boolean = false,
     val icalFeeds: List<IcalFeedConfig> = emptyList(),
     val calDavAccounts: List<CalDavAccountConfig> = emptyList(),
-    val autoSyncEnabled: Boolean = true,
+    val autoSyncEnabled: Boolean = false,
     val syncIntervalMinutes: Long = 60L
 )
 
