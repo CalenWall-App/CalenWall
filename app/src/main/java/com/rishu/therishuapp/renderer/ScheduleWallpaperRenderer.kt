@@ -43,6 +43,64 @@ object ScheduleWallpaperRenderer {
         }
     }
 
+    fun computeMaxTopRatio(
+        context: Context,
+        config: WallpaperConfig,
+        events: List<CalendarEvent>
+    ): Float {
+        val (width, height) = getRealScreenSize(context)
+        val scale = width / 1080f
+        val contentScale = config.contentScaleRatio.coerceIn(0.70f, 1.0f)
+        val bottomMargin = height * config.bottomPaddingRatio.coerceIn(0.02f, 0.35f)
+        val sidePadding = 56f * scale
+        val headerScale = config.headerFontSizeScale.coerceIn(0.6f, 1.8f)
+
+        var titleBlockHeight = 0f
+        if (config.showTitle && config.title.isNotBlank()) {
+            val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 96f * scale * headerScale }
+            val fm = p.fontMetrics
+            titleBlockHeight += (-fm.ascent) + fm.descent + 12f * scale
+        }
+        if (config.showSubtitle && config.subtitle.isNotBlank()) {
+            val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 28f * scale * headerScale }
+            val fm = p.fontMetrics
+            titleBlockHeight += (-fm.ascent) + fm.descent + 36f * scale
+        } else {
+            titleBlockHeight += 20f * scale
+        }
+
+        val footerHeight = if (config.showFooter && config.footer.isNotBlank()) 56f * scale else 0f
+        val gridBottom = height - bottomMargin - footerHeight
+
+        val maxTopPx = if (config.layoutMode == WallpaperLayoutMode.THREE_DAY_CARDS) {
+            val maxBlockHeight = (gridBottom - height * 0.03f).coerceAtLeast(160f * scale)
+            val barsAvail = (maxBlockHeight - titleBlockHeight).coerceAtLeast(120f * scale)
+            val measuredBarsH = measureThreeDayBarsHeight(
+                config = config,
+                events = events,
+                left = sidePadding,
+                right = width - sidePadding,
+                maxAvailable = barsAvail,
+                scale = scale
+            )
+            (gridBottom - (titleBlockHeight + measuredBarsH)).coerceAtLeast(height * 0.03f)
+        } else {
+            val visibleDays = config.daysRange.dayCount
+            val filteredEvents = events.filter { it.dayOfWeek in 1..visibleDays }
+            var startHour = config.startHour.coerceIn(0, 22)
+            var endHour = config.endHour.coerceIn(startHour + 1, 24)
+            if (config.autoFitHours && filteredEvents.isNotEmpty()) {
+                startHour = min(startHour, filteredEvents.minOf { it.startMinuteOfDay / 60 }).coerceIn(0, 22)
+                endHour = max(endHour, filteredEvents.maxOf { (it.endMinuteOfDay + 59) / 60 }).coerceIn(startHour + 1, 24)
+            }
+            val totalHours = (endHour - startHour).coerceAtLeast(1)
+            val dayHeaderBlockH = (28f + 18f + 28f) * scale
+            val minGridH = (totalHours * 38f * scale).coerceAtMost((gridBottom - titleBlockHeight - dayHeaderBlockH).coerceAtLeast(140f * scale))
+            (gridBottom - titleBlockHeight - dayHeaderBlockH - minGridH).coerceAtLeast(height * 0.03f)
+        }
+        return (maxTopPx / height.toFloat()).coerceIn(0.05f, 0.85f)
+    }
+
     fun render(
         context: Context,
         config: WallpaperConfig,

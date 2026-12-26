@@ -3,7 +3,7 @@ package com.rishu.therishuapp.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,10 +47,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.rishu.therishuapp.model.SyncStatus
 import com.rishu.therishuapp.model.WallpaperConfig
 import com.rishu.therishuapp.model.WallpaperTarget
+import com.rishu.therishuapp.renderer.ScheduleWallpaperRenderer
 import com.rishu.therishuapp.ui.MainViewModel
 import java.text.DateFormat
 import java.util.Date
@@ -58,15 +60,22 @@ import java.util.Date
 @Composable
 fun PreviewScreen(viewModel: MainViewModel) {
     val config by viewModel.wallpaperConfig.collectAsState()
+    val events by viewModel.events.collectAsState()
     val syncStatus by viewModel.syncStatus.collectAsState()
     val previewBitmap by viewModel.previewBitmap.collectAsState()
     val isBusy by viewModel.isBusy.collectAsState()
+    val context = LocalContext.current
     var pendingConfirmAction by remember { mutableStateOf<String?>(null) }
+    var isDraggingPreview by remember { mutableStateOf(false) }
+
+    val maxTopRatio = remember(config, events) {
+        ScheduleWallpaperRenderer.computeMaxTopRatio(context, config, events)
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState(), enabled = !isDraggingPreview)
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -84,13 +93,18 @@ fun PreviewScreen(viewModel: MainViewModel) {
                 .border(3.dp, Color(0xFF2D3748), RoundedCornerShape(24.dp))
                 .background(Color(0xFFFAFAFA))
                 .onSizeChanged { size -> previewHeightPx = size.height.toFloat().coerceAtLeast(1f) }
-                .pointerInput(Unit) {
-                    detectDragGestures { change, dragAmount ->
+                .pointerInput(maxTopRatio) {
+                    detectVerticalDragGestures(
+                        onDragStart = { isDraggingPreview = true },
+                        onDragEnd = { isDraggingPreview = false },
+                        onDragCancel = { isDraggingPreview = false }
+                    ) { change, dragAmount ->
                         change.consume()
-                        val deltaRatio = dragAmount.y / previewHeightPx
+                        val deltaRatio = dragAmount / previewHeightPx
                         viewModel.updateConfig { cur ->
+                            val base = cur.topPaddingRatio.coerceIn(0.03f, maxTopRatio)
                             cur.copy(
-                                topPaddingRatio = (cur.topPaddingRatio + deltaRatio).coerceIn(0.03f, 0.85f)
+                                topPaddingRatio = (base + deltaRatio).coerceIn(0.03f, maxTopRatio)
                             )
                         }
                     }
