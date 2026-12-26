@@ -209,13 +209,29 @@ object ScheduleWallpaperRenderer {
                 val startOffsetHours = (ev.startMinuteOfDay / 60f) - startHour
                 val endOffsetHours = (ev.endMinuteOfDay / 60f) - startHour
 
-                val topY = gridTop + startOffsetHours * hourHeight + 2f * scale
-                val bottomY = (gridTop + endOffsetHours * hourHeight - 2f * scale)
-                    .coerceAtLeast(topY + 28f * scale)
-
                 val subColWidth = dayColWidth / slot.totalColumns
                 val leftX = dayLeft + slot.columnIndex * subColWidth + boxGap / 2f
                 val rightX = dayLeft + (slot.columnIndex + 1) * subColWidth - boxGap / 2f
+
+                val textLayout = buildEventBoxLayout(
+                    boxWidth = rightX - leftX,
+                    event = ev,
+                    textColor = if (ev.isBreak) {
+                        parseColorSafe(config.breakTextColorHex, "#4B5563")
+                    } else {
+                        parseColorSafe(config.boxTextColorHex, "#FFFFFF")
+                    },
+                    scale = scale,
+                    fontScale = config.boxFontSizeScale,
+                    showLocation = config.showLocation,
+                    showTime = config.showTimeInBox
+                )
+
+                val minHeightForText = textLayout.height + 14f * scale
+                val topY = gridTop + startOffsetHours * hourHeight + 2f * scale
+                val bottomY = (gridTop + endOffsetHours * hourHeight - 2f * scale)
+                    .coerceAtLeast(topY + minHeightForText)
+                    .coerceAtMost(gridBottom)
 
                 val fillColor = when {
                     ev.isBreak -> parseColorSafe(config.breakBoxColorHex, "#E5E7EB")
@@ -232,22 +248,11 @@ object ScheduleWallpaperRenderer {
                 val rect = RectF(leftX, topY, rightX, bottomY)
                 canvas.drawRoundRect(rect, cornerRadius, cornerRadius, boxPaint)
 
-                // Draw text inside box
-                val textColor = if (ev.isBreak) {
-                    parseColorSafe(config.breakTextColorHex, "#4B5563")
-                } else {
-                    parseColorSafe(config.boxTextColorHex, "#FFFFFF")
-                }
-
-                drawEventBoxText(
+                drawPrebuiltEventBoxText(
                     canvas = canvas,
                     rect = rect,
-                    event = ev,
-                    textColor = textColor,
-                    scale = scale,
-                    fontScale = config.boxFontSizeScale,
-                    showLocation = config.showLocation,
-                    showTime = config.showTimeInBox
+                    layout = textLayout,
+                    scale = scale
                 )
             }
         }
@@ -370,8 +375,6 @@ object ScheduleWallpaperRenderer {
 
             for (ev in dayEvents) {
                 if (y + 36f * scale > bottom) break
-                val barBottom = (y + barHeight).coerceAtMost(bottom)
-                val rect = RectF(left, y, right, barBottom)
 
                 val fillColor = when {
                     ev.isBreak -> parseColorSafe(config.breakBoxColorHex, "#E5E7EB")
@@ -385,19 +388,13 @@ object ScheduleWallpaperRenderer {
                     parseColorSafe(config.boxTextColorHex, "#FFFFFF")
                 }
 
-                val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = fillColor
-                    alpha = boxAlphaInt
-                }
-                canvas.drawRoundRect(rect, cornerRadius, cornerRadius, boxPaint)
-
-                // Left time column inside notification bar
-                val timeColW = 152f * scale
+                val fontScale = config.boxFontSizeScale.coerceIn(0.60f, 1.8f)
+                val timeColW = (146f * scale * fontScale.coerceIn(0.85f, 1.35f))
                 val timeText = "${formatTime24(ev.startMinuteOfDay)}\n${formatTime24(ev.endMinuteOfDay)}"
                 val timeTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = textColor
                     alpha = 220
-                    textSize = 21f * scale * config.boxFontSizeScale.coerceIn(0.75f, 1.35f)
+                    textSize = 21f * scale * fontScale
                     typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                 }
                 val timeLayout = StaticLayout.Builder
@@ -405,13 +402,41 @@ object ScheduleWallpaperRenderer {
                     .setAlignment(Layout.Alignment.ALIGN_CENTER)
                     .build()
 
+                val detailsWidth = ((right - left) - timeColW - 36f * scale).toInt().coerceAtLeast(40)
+                val subLine = buildList {
+                    if (ev.lessonType.isNotBlank()) add(ev.lessonType)
+                    if (config.showLocation && ev.location.isNotBlank()) add(ev.location)
+                }.joinToString(" • ")
+
+                val bodyText = if (subLine.isNotBlank()) "${ev.title}\n$subLine" else ev.title
+                val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = textColor
+                    textSize = 23f * scale * fontScale
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+                val bodyLayout = StaticLayout.Builder
+                    .obtain(bodyText, 0, bodyText.length, bodyPaint, detailsWidth)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setMaxLines(4)
+                    .build()
+
+                val neededBarHeight = max(timeLayout.height, bodyLayout.height) + 24f * scale
+                val actualBarHeight = max(barHeight, neededBarHeight)
+                val barBottom = (y + actualBarHeight).coerceAtMost(bottom)
+                val rect = RectF(left, y, right, barBottom)
+
+                val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = fillColor
+                    alpha = boxAlphaInt
+                }
+                canvas.drawRoundRect(rect, cornerRadius, cornerRadius, boxPaint)
+
                 canvas.save()
                 canvas.clipRect(rect)
                 canvas.translate(rect.left + 12f * scale, rect.centerY() - timeLayout.height / 2f)
                 timeLayout.draw(canvas)
                 canvas.restore()
 
-                // Vertical divider between time and details
                 val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = textColor
                     alpha = 70
@@ -425,26 +450,7 @@ object ScheduleWallpaperRenderer {
                     divPaint
                 )
 
-                // Right content: Title + optional LessonType/Location
                 val detailsLeft = rect.left + timeColW + 18f * scale
-                val detailsWidth = (rect.right - detailsLeft - 18f * scale).toInt().coerceAtLeast(40)
-                val subLine = buildList {
-                    if (ev.lessonType.isNotBlank()) add(ev.lessonType)
-                    if (config.showLocation && ev.location.isNotBlank()) add(ev.location)
-                }.joinToString(" • ")
-
-                val bodyText = if (subLine.isNotBlank()) "${ev.title}\n$subLine" else ev.title
-                val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = textColor
-                    textSize = 23f * scale * config.boxFontSizeScale.coerceIn(0.75f, 1.35f)
-                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                }
-                val bodyLayout = StaticLayout.Builder
-                    .obtain(bodyText, 0, bodyText.length, bodyPaint, detailsWidth)
-                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                    .setMaxLines(3)
-                    .build()
-
                 canvas.save()
                 canvas.clipRect(rect)
                 canvas.translate(detailsLeft, rect.centerY() - bodyLayout.height / 2f)
@@ -519,19 +525,17 @@ object ScheduleWallpaperRenderer {
         }.getOrNull()
     }
 
-    private fun drawEventBoxText(
-        canvas: Canvas,
-        rect: RectF,
+    private fun buildEventBoxLayout(
+        boxWidth: Float,
         event: CalendarEvent,
         textColor: Int,
         scale: Float,
         fontScale: Float,
         showLocation: Boolean,
         showTime: Boolean
-    ) {
+    ): StaticLayout {
         val padH = 8f * scale
-        val availWidth = (rect.width() - padH * 2).toInt().coerceAtLeast(16)
-        val availHeight = rect.height()
+        val availWidth = (boxWidth - padH * 2).toInt().coerceAtLeast(16)
 
         val lines = buildList {
             add(event.title)
@@ -551,16 +555,24 @@ object ScheduleWallpaperRenderer {
             typeface = Typeface.create(Typeface.SANS_SERIF, if (event.isBreak) Typeface.BOLD else Typeface.NORMAL)
         }
 
-        val layout = StaticLayout.Builder
+        return StaticLayout.Builder
             .obtain(combinedText, 0, combinedText.length, textPaint, availWidth)
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .setLineSpacing(2f * scale, 1.0f)
             .setMaxLines(6)
             .build()
+    }
 
+    private fun drawPrebuiltEventBoxText(
+        canvas: Canvas,
+        rect: RectF,
+        layout: StaticLayout,
+        scale: Float
+    ) {
+        val padH = 8f * scale
         canvas.save()
         canvas.clipRect(rect)
-        val yOffset = rect.top + ((availHeight - layout.height) / 2f).coerceAtLeast(4f * scale)
+        val yOffset = rect.top + ((rect.height() - layout.height) / 2f).coerceAtLeast(4f * scale)
         canvas.translate(rect.left + padH, yOffset)
         layout.draw(canvas)
         canvas.restore()
