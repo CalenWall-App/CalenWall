@@ -1,7 +1,5 @@
 package com.rishu.therishuapp.ui.screens
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,24 +82,16 @@ fun PreviewScreen(
                 .background(Color(0xFFFAFAFA)),
             contentAlignment = Alignment.Center
         ) {
-            Crossfade(
-                targetState = previewBitmap,
-                animationSpec = tween(180),
-                label = "previewCrossfade"
-            ) { bmp ->
-                if (bmp != null) {
-                    val imageBitmap = remember(bmp) { bmp.asImageBitmap() }
-                    Image(
-                        bitmap = imageBitmap,
-                        contentDescription = "Wallpaper Preview",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit
-                    )
-                } else {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
+            if (previewBitmap != null) {
+                val imageBitmap = remember(previewBitmap) { previewBitmap.asImageBitmap() }
+                Image(
+                    bitmap = imageBitmap,
+                    contentDescription = "Wallpaper Preview",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+            } else {
+                CircularProgressIndicator()
             }
         }
 

@@ -18,12 +18,15 @@ import com.rishu.therishuapp.sync.DeviceCalendarInfo
 import com.rishu.therishuapp.sync.WallpaperSyncWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,8 +37,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = PreferencesRepository(application)
     private val syncRepo = CalendarSyncRepository(application, prefs)
 
-    val wallpaperConfig: StateFlow<WallpaperConfig> = prefs.wallpaperConfigFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WallpaperConfig())
+    private val _wallpaperConfig = MutableStateFlow(WallpaperConfig())
+    val wallpaperConfig: StateFlow<WallpaperConfig> = _wallpaperConfig.asStateFlow()
+    private var persistConfigJob: Job? = null
 
     val calendarSources: StateFlow<CalendarSourcesConfig> = prefs.calendarSourcesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CalendarSourcesConfig())
@@ -83,6 +87,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        viewModelScope.launch {
+            _wallpaperConfig.value = prefs.wallpaperConfigFlow.first()
+        }
         startPreviewRenderer()
         refreshDeviceCalendars()
     }
@@ -98,14 +105,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateConfig(transform: (WallpaperConfig) -> WallpaperConfig) {
-        viewModelScope.launch {
-            prefs.updateWallpaperConfig(transform)
+        val next = transform(_wallpaperConfig.value)
+        _wallpaperConfig.value = next
+        persistConfigJob?.cancel()
+        persistConfigJob = viewModelScope.launch {
+            delay(250)
+            prefs.updateWallpaperConfig { next }
         }
     }
 
     fun resetDesignToDefault() {
+        val def = WallpaperConfig()
+        _wallpaperConfig.value = def
+        persistConfigJob?.cancel()
         viewModelScope.launch {
-            prefs.updateWallpaperConfig { WallpaperConfig() }
+            prefs.updateWallpaperConfig { def }
             _statusMessage.value = "Reset wallpaper style to default"
         }
     }
