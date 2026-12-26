@@ -435,4 +435,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             syncAndApply(applyWallpaper = false)
         }
     }
+
+    fun exportKgmaToDeviceCalendar(calendarId: Long) {
+        val groupId = calendarSources.value.kgma.groupId
+        if (groupId.isBlank()) {
+            _statusMessage.value = "Select a KGMA group first"
+            return
+        }
+        viewModelScope.launch {
+            _isBusy.value = true
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val kgmaEvents = syncRepo.kgmaSource.fetchSchedule(groupId)
+                    syncRepo.deviceSource.exportEventsToCalendar(calendarId, kgmaEvents)
+                }
+            }
+            _isBusy.value = false
+            _statusMessage.value = result.fold(
+                onSuccess = { count -> "Added $count KGMA classes to your calendar!" },
+                onFailure = { err -> "Export failed: ${err.message}" }
+            )
+        }
+    }
 }

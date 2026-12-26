@@ -29,6 +29,54 @@ class DeviceCalendarSource(private val context: Context) {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    fun hasWriteCalendarPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.WRITE_CALENDAR
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun exportEventsToCalendar(calendarId: Long, events: List<CalendarEvent>): Int {
+        if (!hasCalendarPermission() || !hasWriteCalendarPermission()) return 0
+        val zone = ZoneId.systemDefault()
+        val weekStart = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        var inserted = 0
+
+        for (ev in events) {
+            val eventDate = ev.dateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                ?: weekStart.plusDays((ev.dayOfWeek - 1).toLong())
+            val startZdt = eventDate.atTime(ev.startMinuteOfDay / 60, ev.startMinuteOfDay % 60).atZone(zone)
+            val endZdt = eventDate.atTime(ev.endMinuteOfDay / 60, ev.endMinuteOfDay % 60).atZone(zone)
+            val startMs = startZdt.toInstant().toEpochMilli()
+            val endMs = endZdt.toInstant().toEpochMilli()
+
+            // Skip if an event with the same title and start time already exists in this calendar
+            val exists = context.contentResolver.query(
+                CalendarContract.Events.CONTENT_URI,
+                arrayOf(CalendarContract.Events._ID),
+                "${CalendarContract.Events.CALENDAR_ID} = ? AND ${CalendarContract.Events.DTSTART} = ? AND ${CalendarContract.Events.TITLE} = ?",
+                arrayOf(calendarId.toString(), startMs.toString(), ev.title),
+                null
+            )?.use { it.moveToFirst() } ?: false
+
+            if (!exists) {
+                val values = android.content.ContentValues().apply {
+                    put(CalendarContract.Events.CALENDAR_ID, calendarId)
+                    put(CalendarContract.Events.TITLE, ev.title)
+                    put(CalendarContract.Events.EVENT_LOCATION, ev.location)
+                    put(CalendarContract.Events.DESCRIPTION, ev.lessonType.ifBlank { "KGMA Schedule (CalenWall)" })
+                    put(CalendarContract.Events.DTSTART, startMs)
+                    put(CalendarContract.Events.DTEND, endMs)
+                    put(CalendarContract.Events.EVENT_TIMEZONE, zone.id)
+                }
+                if (context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values) != null) {
+                    inserted++
+                }
+            }
+        }
+        return inserted
+    }
+
     fun listDeviceCalendars(): List<DeviceCalendarInfo> {
         if (!hasCalendarPermission()) return emptyList()
         val result = mutableListOf<DeviceCalendarInfo>()

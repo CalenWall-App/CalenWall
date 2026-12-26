@@ -75,12 +75,24 @@ fun CalendarsScreen(viewModel: MainViewModel) {
     var showAddIcalDialog by remember { mutableStateOf(false) }
     var showAddCalDavDialog by remember { mutableStateOf(false) }
     var showLocalEventsDialog by remember { mutableStateOf(false) }
+    var showExportKgmaDialog by remember { mutableStateOf(false) }
 
     val calendarPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
             viewModel.setDeviceCalendarEnabled(true)
+        }
+    }
+
+    val writeCalendarPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        if (perms[Manifest.permission.READ_CALENDAR] == true &&
+            perms[Manifest.permission.WRITE_CALENDAR] == true
+        ) {
+            viewModel.refreshDeviceCalendars()
+            showExportKgmaDialog = true
         }
     }
 
@@ -236,6 +248,34 @@ fun CalendarsScreen(viewModel: MainViewModel) {
                             Icon(Icons.Default.Sync, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Fetch & Show Today + 2 Days")
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                val hasRead = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.READ_CALENDAR
+                                ) == PackageManager.PERMISSION_GRANTED
+                                val hasWrite = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.WRITE_CALENDAR
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasRead && hasWrite) {
+                                    viewModel.refreshDeviceCalendars()
+                                    showExportKgmaDialog = true
+                                } else {
+                                    writeCalendarPermLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.READ_CALENDAR,
+                                            Manifest.permission.WRITE_CALENDAR
+                                        )
+                                    )
+                                }
+                            },
+                            enabled = !isBusy && sources.kgma.groupId.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Save KGMA Classes to Phone/Google Calendar")
                         }
 
                         Row(
@@ -722,6 +762,43 @@ fun CalendarsScreen(viewModel: MainViewModel) {
             },
             confirmButton = {
                 TextButton(onClick = { showLocalEventsDialog = false }) { Text("Done") }
+            }
+        )
+    }
+
+    if (showExportKgmaDialog) {
+        AlertDialog(
+            onDismissRequest = { showExportKgmaDialog = false },
+            title = { Text("Choose Calendar to Save KGMA Classes") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (deviceCalendars.isEmpty()) {
+                        Text("No writable calendars found on device.")
+                    } else {
+                        deviceCalendars.forEach { cal ->
+                            OutlinedButton(
+                                onClick = {
+                                    showExportKgmaDialog = false
+                                    viewModel.exportKgmaToDeviceCalendar(cal.id)
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(cal.displayName, style = MaterialTheme.typography.bodyMedium)
+                                    if (cal.accountName.isNotBlank()) {
+                                        Text(cal.accountName, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showExportKgmaDialog = false }) { Text("Cancel") }
             }
         )
     }

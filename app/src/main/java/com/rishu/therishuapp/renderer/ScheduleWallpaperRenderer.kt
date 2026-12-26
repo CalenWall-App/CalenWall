@@ -66,8 +66,8 @@ object ScheduleWallpaperRenderer {
         canvas.save()
         canvas.scale(contentScale, contentScale, width / 2f, height / 2f)
 
-        val topMargin = height * config.topPaddingRatio.coerceIn(0.04f, 0.35f)
-        val bottomMargin = height * config.bottomPaddingRatio.coerceIn(0.03f, 0.25f)
+        val topMargin = height * config.topPaddingRatio.coerceIn(0.03f, 0.62f)
+        val bottomMargin = height * config.bottomPaddingRatio.coerceIn(0.02f, 0.35f)
         val sidePadding = 56f * scale
 
         var cursorY = topMargin

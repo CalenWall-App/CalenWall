@@ -257,16 +257,16 @@ fun CustomizeScreen(viewModel: MainViewModel) {
             )
 
             SliderRow(
-                label = "Top Safe Padding (Lock Clock)",
+                label = "Top Position (Below Clock)",
                 value = config.topPaddingRatio,
-                valueRange = 0.05f..0.32f,
+                valueRange = 0.03f..0.60f,
                 displayValue = "${(config.topPaddingRatio * 100).roundToInt()}%",
                 onValueChange = { v -> viewModel.updateConfig { it.copy(topPaddingRatio = v) } }
             )
             SliderRow(
                 label = "Bottom Safe Padding",
                 value = config.bottomPaddingRatio,
-                valueRange = 0.03f..0.22f,
+                valueRange = 0.02f..0.35f,
                 displayValue = "${(config.bottomPaddingRatio * 100).roundToInt()}%",
                 onValueChange = { v -> viewModel.updateConfig { it.copy(bottomPaddingRatio = v) } }
             )

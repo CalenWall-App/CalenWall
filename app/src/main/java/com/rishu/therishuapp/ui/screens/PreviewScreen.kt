@@ -3,6 +3,7 @@ package com.rishu.therishuapp.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,7 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import com.rishu.therishuapp.model.SyncStatus
 import com.rishu.therishuapp.model.WallpaperConfig
@@ -71,6 +74,7 @@ fun PreviewScreen(viewModel: MainViewModel) {
         val previewAspect = previewBitmap?.let {
             (it.width.toFloat() / it.height.toFloat()).coerceIn(0.35f, 0.75f)
         } ?: (9f / 20f)
+        var previewHeightPx by remember { mutableStateOf(1f) }
 
         Box(
             modifier = Modifier
@@ -78,7 +82,19 @@ fun PreviewScreen(viewModel: MainViewModel) {
                 .aspectRatio(previewAspect)
                 .clip(RoundedCornerShape(24.dp))
                 .border(3.dp, Color(0xFF2D3748), RoundedCornerShape(24.dp))
-                .background(Color(0xFFFAFAFA)),
+                .background(Color(0xFFFAFAFA))
+                .onSizeChanged { size -> previewHeightPx = size.height.toFloat().coerceAtLeast(1f) }
+                .pointerInput(Unit) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        val deltaRatio = dragAmount.y / previewHeightPx
+                        viewModel.updateConfig { cur ->
+                            cur.copy(
+                                topPaddingRatio = (cur.topPaddingRatio + deltaRatio).coerceIn(0.03f, 0.60f)
+                            )
+                        }
+                    }
+                },
             contentAlignment = Alignment.Center
         ) {
             val bmp = previewBitmap
@@ -94,6 +110,13 @@ fun PreviewScreen(viewModel: MainViewModel) {
                 CircularProgressIndicator()
             }
         }
+
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Drag preview up/down to position below clock (${(config.topPaddingRatio * 100).toInt()}%)",
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.Gray
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
