@@ -3,9 +3,9 @@ package com.rishu.therishuapp.ui.screens
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,8 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.RestartAlt
@@ -31,6 +30,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,10 +44,8 @@ import com.rishu.therishuapp.ui.components.ColorPickerRow
 import kotlin.math.roundToInt
 
 @Composable
-fun CustomizeScreen(
-    viewModel: MainViewModel,
-    config: WallpaperConfig
-) {
+fun CustomizeScreen(viewModel: MainViewModel) {
+    val config by viewModel.wallpaperConfig.collectAsState()
     val context = LocalContext.current
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -67,14 +66,13 @@ fun CustomizeScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // 1. Background Section
+        item("bg") {
         SectionCard("Background & Custom Wallpaper") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
@@ -117,8 +115,10 @@ fun CustomizeScreen(
                 )
             }
         }
+        }
 
         // 2. Event Boxes Customization
+        item("boxes") {
         SectionCard("Event Boxes Style") {
             ColorPickerRow(
                 label = "Event Box Color",
@@ -177,8 +177,10 @@ fun CustomizeScreen(
                 onCheckedChange = { c -> viewModel.updateConfig { it.copy(showTimeInBox = c) } }
             )
         }
+        }
 
         // 3. Header, Footer & Grid
+        item("grid") {
         SectionCard("Header, Footer & Grid") {
             OutlinedTextField(
                 value = config.title,
@@ -263,7 +265,9 @@ fun CustomizeScreen(
                 onValueChange = { v -> viewModel.updateConfig { it.copy(contentScaleRatio = v) } }
             )
         }
+        }
 
+        item("reset") {
         OutlinedButton(
             onClick = { viewModel.resetDesignToDefault() },
             modifier = Modifier.fillMaxWidth()
@@ -272,13 +276,14 @@ fun CustomizeScreen(
             Spacer(modifier = Modifier.width(6.dp))
             Text("Reset Style to Sample Default")
         }
+        }
     }
 }
 
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().animateContentSize(),
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {

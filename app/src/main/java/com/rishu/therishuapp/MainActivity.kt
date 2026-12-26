@@ -77,13 +77,6 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TheRishuAppRoot(viewModel: MainViewModel = viewModel()) {
-    val config by viewModel.wallpaperConfig.collectAsState()
-    val sources by viewModel.calendarSources.collectAsState()
-    val syncStatus by viewModel.syncStatus.collectAsState()
-    val previewBitmap by viewModel.previewBitmap.collectAsState()
-    val deviceCalendars by viewModel.deviceCalendars.collectAsState()
-    val localEvents by viewModel.localEvents.collectAsState()
-    val isBusy by viewModel.isBusy.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
 
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
@@ -133,24 +126,9 @@ fun TheRishuAppRoot(viewModel: MainViewModel = viewModel()) {
                 .padding(innerPadding)
         ) { page ->
             when (page) {
-                0 -> PreviewScreen(
-                    viewModel = viewModel,
-                    config = config,
-                    syncStatus = syncStatus,
-                    previewBitmap = previewBitmap,
-                    isBusy = isBusy
-                )
-                1 -> CustomizeScreen(
-                    viewModel = viewModel,
-                    config = config
-                )
-                2 -> CalendarsScreen(
-                    viewModel = viewModel,
-                    sources = sources,
-                    deviceCalendars = deviceCalendars,
-                    localEvents = localEvents,
-                    isBusy = isBusy
-                )
+                0 -> PreviewScreen(viewModel = viewModel)
+                1 -> CustomizeScreen(viewModel = viewModel)
+                2 -> CalendarsScreen(viewModel = viewModel)
             }
         }
     }

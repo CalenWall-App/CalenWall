@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,13 +53,11 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun PreviewScreen(
-    viewModel: MainViewModel,
-    config: WallpaperConfig,
-    syncStatus: SyncStatus,
-    previewBitmap: android.graphics.Bitmap?,
-    isBusy: Boolean
-) {
+fun PreviewScreen(viewModel: MainViewModel) {
+    val config by viewModel.wallpaperConfig.collectAsState()
+    val syncStatus by viewModel.syncStatus.collectAsState()
+    val previewBitmap by viewModel.previewBitmap.collectAsState()
+    val isBusy by viewModel.isBusy.collectAsState()
     var pendingConfirmAction by remember { mutableStateOf<String?>(null) }
 
     Column(

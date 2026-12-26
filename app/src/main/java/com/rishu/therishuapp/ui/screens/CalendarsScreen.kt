@@ -35,6 +35,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,13 +56,11 @@ import com.rishu.therishuapp.sync.DeviceCalendarInfo
 import com.rishu.therishuapp.ui.MainViewModel
 
 @Composable
-fun CalendarsScreen(
-    viewModel: MainViewModel,
-    sources: CalendarSourcesConfig,
-    deviceCalendars: List<DeviceCalendarInfo>,
-    localEvents: List<CalendarEvent>,
-    isBusy: Boolean
-) {
+fun CalendarsScreen(viewModel: MainViewModel) {
+    val sources by viewModel.calendarSources.collectAsState()
+    val deviceCalendars by viewModel.deviceCalendars.collectAsState()
+    val localEvents by viewModel.localEvents.collectAsState()
+    val isBusy by viewModel.isBusy.collectAsState()
     val context = LocalContext.current
     var showAddIcalDialog by remember { mutableStateOf(false) }
     var showAddCalDavDialog by remember { mutableStateOf(false) }
