@@ -20,6 +20,7 @@ class CalendarSyncRepository(
         .build()
 
     val deviceSource = DeviceCalendarSource(context)
+    val kgmaSource = KgmaSource()
     private val googleApiSource = GoogleCalendarApiSource(context, httpClient)
     private val icalSource = IcalUrlSource(httpClient)
     private val calDavSource = CalDavSource(httpClient)
@@ -70,13 +71,21 @@ class CalendarSyncRepository(
                 }.onSuccess { collected += it }
                     .onFailure { errors += "${account.name}: ${it.message}" }
             }
+
+            if (sources.kgma.enabled && sources.kgma.groupId.isNotBlank()) {
+                anySourceEnabled = true
+                runCatching {
+                    kgmaSource.fetchSchedule(sources.kgma.groupId)
+                }.onSuccess { collected += it }
+                    .onFailure { errors += "KGMA: ${it.message}" }
+            }
         }
 
         val finalEvents = if (!anySourceEnabled) {
             SampleScheduleProvider.defaultSampleEvents()
         } else {
-            collected.distinctBy { "${it.dayOfWeek}_${it.startMinuteOfDay}_${it.title}" }
-                .sortedWith(compareBy({ it.dayOfWeek }, { it.startMinuteOfDay }))
+            collected.distinctBy { "${it.dateIso ?: it.dayOfWeek}_${it.startMinuteOfDay}_${it.title}" }
+                .sortedWith(compareBy({ it.dateIso ?: "" }, { it.dayOfWeek }, { it.startMinuteOfDay }))
         }
 
         prefs.saveCachedEvents(finalEvents)

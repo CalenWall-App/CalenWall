@@ -19,6 +19,10 @@ import android.view.WindowManager
 import com.rishu.therishuapp.model.BackgroundType
 import com.rishu.therishuapp.model.CalendarEvent
 import com.rishu.therishuapp.model.WallpaperConfig
+import com.rishu.therishuapp.model.WallpaperLayoutMode
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
@@ -102,6 +106,22 @@ object ScheduleWallpaperRenderer {
         // 3. Footer reservation
         val footerHeight = if (config.showFooter && config.footer.isNotBlank()) 56f * scale else 0f
         val gridBottom = height - bottomMargin - footerHeight
+
+        if (config.layoutMode == WallpaperLayoutMode.THREE_DAY_CARDS) {
+            drawThreeDayBars(
+                canvas = canvas,
+                config = config,
+                events = events,
+                left = sidePadding,
+                right = width - sidePadding,
+                top = cursorY,
+                bottom = gridBottom,
+                scale = scale
+            )
+            drawFooter(canvas, config, width, height, bottomMargin, scale)
+            canvas.restore()
+            return bitmap
+        }
 
         // 4. Compute hour bounds
         val visibleDays = config.daysRange.dayCount
@@ -230,7 +250,20 @@ object ScheduleWallpaperRenderer {
             }
         }
 
-        // 8. Footer
+        drawFooter(canvas, config, width, height, bottomMargin, scale)
+
+        canvas.restore()
+        return bitmap
+    }
+
+    private fun drawFooter(
+        canvas: Canvas,
+        config: WallpaperConfig,
+        width: Int,
+        height: Int,
+        bottomMargin: Float,
+        scale: Float
+    ) {
         if (config.showFooter && config.footer.isNotBlank()) {
             val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = parseColorSafe(config.timeLabelColorHex, "#4A5568")
@@ -246,9 +279,184 @@ object ScheduleWallpaperRenderer {
                 footerPaint
             )
         }
+    }
 
-        canvas.restore()
-        return bitmap
+    private fun drawThreeDayBars(
+        canvas: Canvas,
+        config: WallpaperConfig,
+        events: List<CalendarEvent>,
+        left: Float,
+        right: Float,
+        top: Float,
+        bottom: Float,
+        scale: Float
+    ) {
+        val today = LocalDate.now()
+        val dateFmt = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
+
+        val dayBuckets = (0L..2L).map { offset ->
+            val date = today.plusDays(offset)
+            val dateIso = date.toString()
+            val prefix = when (offset) {
+                0L -> "TODAY"
+                1L -> "TOMORROW"
+                else -> date.dayOfWeek.name.take(3)
+            }
+            val label = if (offset <= 1L) "$prefix • ${date.format(dateFmt).uppercase()}"
+            else date.format(dateFmt).uppercase()
+
+            val dayEvents = events.filter { ev ->
+                if (ev.dateIso != null) ev.dateIso == dateIso
+                else ev.dayOfWeek == date.dayOfWeek.value
+            }.sortedBy { it.startMinuteOfDay }
+
+            label to dayEvents
+        }
+
+        val totalSlots = dayBuckets.sumOf { (_, list) -> list.size.coerceAtLeast(1) }
+        val dayHeadersHeight = dayBuckets.size * (46f * scale)
+        val availableForBars = (bottom - top - dayHeadersHeight).coerceAtLeast(180f * scale)
+        val barHeight = (availableForBars / totalSlots - 10f * scale)
+            .coerceIn(58f * scale, 118f * scale)
+        val barGap = 10f * scale
+        val dayGap = 18f * scale
+
+        val cornerRadius = config.boxCornerRadiusDp * 2.5f * scale
+        val boxAlphaInt = (config.boxAlpha.coerceIn(0.15f, 1.0f) * 255).toInt()
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = parseColorSafe(config.headerColorHex, "#4E6851")
+            textSize = 24f * scale
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            letterSpacing = 0.08f
+        }
+        val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = parseColorSafe(config.gridLineColorHex, "#E0E0E0")
+            strokeWidth = 1.5f * scale
+        }
+
+        var y = top
+        for ((dayLabel, dayEvents) in dayBuckets) {
+            if (y + 36f * scale > bottom) break
+
+            canvas.drawText(dayLabel, left, y + 24f * scale, headerPaint)
+            canvas.drawLine(left, y + 34f * scale, right, y + 34f * scale, rulePaint)
+            y += 44f * scale
+
+            if (dayEvents.isEmpty()) {
+                val emptyRect = RectF(left, y, right, (y + barHeight * 0.72f).coerceAtMost(bottom))
+                val emptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = parseColorSafe(config.breakBoxColorHex, "#E5E7EB")
+                    alpha = (boxAlphaInt * 0.65f).toInt()
+                }
+                canvas.drawRoundRect(emptyRect, cornerRadius, cornerRadius, emptyPaint)
+                val emptyTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = parseColorSafe(config.breakTextColorHex, "#4B5563")
+                    textSize = 23f * scale * config.boxFontSizeScale.coerceIn(0.75f, 1.35f)
+                }
+                val fm = emptyTextPaint.fontMetrics
+                canvas.drawText(
+                    "No classes scheduled",
+                    left + 22f * scale,
+                    emptyRect.centerY() - (fm.ascent + fm.descent) / 2f,
+                    emptyTextPaint
+                )
+                y = emptyRect.bottom + dayGap
+                continue
+            }
+
+            for (ev in dayEvents) {
+                if (y + 36f * scale > bottom) break
+                val barBottom = (y + barHeight).coerceAtMost(bottom)
+                val rect = RectF(left, y, right, barBottom)
+
+                val fillColor = when {
+                    ev.isBreak -> parseColorSafe(config.breakBoxColorHex, "#E5E7EB")
+                    config.useEventColors && !ev.colorHex.isNullOrBlank() ->
+                        parseColorSafe(ev.colorHex, config.boxColorHex)
+                    else -> parseColorSafe(config.boxColorHex, "#517A53")
+                }
+                val textColor = if (ev.isBreak) {
+                    parseColorSafe(config.breakTextColorHex, "#4B5563")
+                } else {
+                    parseColorSafe(config.boxTextColorHex, "#FFFFFF")
+                }
+
+                val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = fillColor
+                    alpha = boxAlphaInt
+                }
+                canvas.drawRoundRect(rect, cornerRadius, cornerRadius, boxPaint)
+
+                // Left time column inside notification bar
+                val timeColW = 152f * scale
+                val timeText = "${formatTime24(ev.startMinuteOfDay)}\n${formatTime24(ev.endMinuteOfDay)}"
+                val timeTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = textColor
+                    alpha = 220
+                    textSize = 21f * scale * config.boxFontSizeScale.coerceIn(0.75f, 1.35f)
+                    typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                }
+                val timeLayout = StaticLayout.Builder
+                    .obtain(timeText, 0, timeText.length, timeTextPaint, (timeColW - 20f * scale).toInt().coerceAtLeast(24))
+                    .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                    .build()
+
+                canvas.save()
+                canvas.clipRect(rect)
+                canvas.translate(rect.left + 12f * scale, rect.centerY() - timeLayout.height / 2f)
+                timeLayout.draw(canvas)
+                canvas.restore()
+
+                // Vertical divider between time and details
+                val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = textColor
+                    alpha = 70
+                    strokeWidth = 2f * scale
+                }
+                canvas.drawLine(
+                    rect.left + timeColW,
+                    rect.top + 12f * scale,
+                    rect.left + timeColW,
+                    rect.bottom - 12f * scale,
+                    divPaint
+                )
+
+                // Right content: Title + optional LessonType/Location
+                val detailsLeft = rect.left + timeColW + 18f * scale
+                val detailsWidth = (rect.right - detailsLeft - 18f * scale).toInt().coerceAtLeast(40)
+                val subLine = buildList {
+                    if (ev.lessonType.isNotBlank()) add(ev.lessonType)
+                    if (config.showLocation && ev.location.isNotBlank()) add(ev.location)
+                }.joinToString(" • ")
+
+                val bodyText = if (subLine.isNotBlank()) "${ev.title}\n$subLine" else ev.title
+                val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = textColor
+                    textSize = 23f * scale * config.boxFontSizeScale.coerceIn(0.75f, 1.35f)
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+                val bodyLayout = StaticLayout.Builder
+                    .obtain(bodyText, 0, bodyText.length, bodyPaint, detailsWidth)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setMaxLines(3)
+                    .build()
+
+                canvas.save()
+                canvas.clipRect(rect)
+                canvas.translate(detailsLeft, rect.centerY() - bodyLayout.height / 2f)
+                bodyLayout.draw(canvas)
+                canvas.restore()
+
+                y = barBottom + barGap
+            }
+            y += (dayGap - barGap).coerceAtLeast(4f * scale)
+        }
+    }
+
+    private fun formatTime24(minuteOfDay: Int): String {
+        val h = (minuteOfDay / 60) % 24
+        val m = minuteOfDay % 60
+        return String.format("%02d:%02d", h, m)
     }
 
     private fun drawBackground(

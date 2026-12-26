@@ -13,6 +13,7 @@
    - **Google Calendar Direct OAuth** (`GoogleCalendarApiSource`): Signs in with Google and fetches events from Google Calendar REST API v3.
    - **iCal (`.ics` / `webcal://`) Feeds** (`IcalUrlSource` + `IcsParser`): Downloads and parses RFC 5545 `.ics` feeds, including `DAILY`, `WEEKLY` (`BYDAY`), `MONTHLY`, and `YEARLY` `RRULE` recurrences.
    - **CalDAV Servers** (`CalDavSource`): Queries CalDAV calendars (Nextcloud, iCloud, Fastmail, Radicale) using `REPORT` (`calendar-query`) with Basic Auth.
+   - **KGMA University Schedule** (`KgmaSource`): Fetches streams/faculties, courses, and groups from `kgma.kg/en/student/schedule` with dropdown selection and auto-refresh support.
 
 2. **Wallpaper Renderer (`renderer/ScheduleWallpaperRenderer.kt`)**
    - Queries the device's physical screen dimensions (`WindowManager.maximumWindowMetrics` on Android 11+ / `Display.getRealMetrics` on older versions) so the status bar and navigation bar areas are included.

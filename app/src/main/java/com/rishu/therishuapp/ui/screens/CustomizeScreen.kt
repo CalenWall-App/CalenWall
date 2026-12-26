@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.rishu.therishuapp.model.BackgroundType
 import com.rishu.therishuapp.model.DaysRange
 import com.rishu.therishuapp.model.WallpaperConfig
+import com.rishu.therishuapp.model.WallpaperLayoutMode
 import com.rishu.therishuapp.ui.MainViewModel
 import com.rishu.therishuapp.ui.components.ColorPickerRow
 import kotlin.math.roundToInt
@@ -221,7 +222,19 @@ fun CustomizeScreen(viewModel: MainViewModel) {
             )
 
             Spacer(modifier = Modifier.height(6.dp))
-            Text("Days Shown", style = MaterialTheme.typography.bodyMedium)
+            Text("Wallpaper Layout", style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WallpaperLayoutMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = config.layoutMode == mode,
+                        onClick = { viewModel.updateConfig { it.copy(layoutMode = mode) } },
+                        label = { Text(mode.label) }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("Days Shown (Weekly Grid)", style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DaysRange.entries.forEach { range ->
                     FilterChip(

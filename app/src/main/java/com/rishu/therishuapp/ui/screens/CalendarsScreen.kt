@@ -18,13 +18,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +39,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,6 +68,8 @@ fun CalendarsScreen(viewModel: MainViewModel) {
     val sources by viewModel.calendarSources.collectAsState()
     val deviceCalendars by viewModel.deviceCalendars.collectAsState()
     val localEvents by viewModel.localEvents.collectAsState()
+    val kgmaDir by viewModel.kgmaDirectory.collectAsState()
+    val isLoadingKgma by viewModel.isLoadingKgma.collectAsState()
     val isBusy by viewModel.isBusy.collectAsState()
     val context = LocalContext.current
     var showAddIcalDialog by remember { mutableStateOf(false) }
@@ -145,6 +155,101 @@ fun CalendarsScreen(viewModel: MainViewModel) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Manage Local Calendar Events (${localEvents.size})")
+                }
+            }
+        }
+
+        // 0b. University Schedule (KGMA)
+        Card(
+            modifier = Modifier.fillMaxWidth().animateContentSize(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("KGMA Class Schedule", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Fetch from kgma.kg/en/student/schedule",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.Gray
+                        )
+                    }
+                    Switch(
+                        checked = sources.kgma.enabled,
+                        onCheckedChange = { viewModel.setKgmaEnabled(it) }
+                    )
+                }
+
+                if (sources.kgma.enabled) {
+                    if (isLoadingKgma) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Loading streams & groups...", style = MaterialTheme.typography.bodySmall)
+                        }
+                    } else if (kgmaDir == null) {
+                        OutlinedButton(
+                            onClick = { viewModel.loadKgmaDirectory() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Load Streams, Courses & Groups")
+                        }
+                    } else {
+                        val dir = kgmaDir!!
+                        val faculties = dir.faculties
+                        val courses = dir.coursesByFaculty[sources.kgma.facultyId].orEmpty()
+                        val groups = dir.groupsByFacultyCourse[sources.kgma.facultyId]
+                            ?.get(sources.kgma.course).orEmpty()
+
+                        DropdownSelector(
+                            label = "Stream / Faculty",
+                            selectedText = sources.kgma.facultyName.ifBlank { "Select stream" },
+                            items = faculties.map { it.id to it.name },
+                            onSelect = { id, name -> viewModel.selectKgmaFaculty(id, name) }
+                        )
+
+                        DropdownSelector(
+                            label = "Course",
+                            selectedText = sources.kgma.course.ifBlank { "Select course" },
+                            items = courses.map { it to "Course $it" },
+                            onSelect = { c, _ -> viewModel.selectKgmaCourse(c) }
+                        )
+
+                        DropdownSelector(
+                            label = "Group",
+                            selectedText = sources.kgma.groupName.ifBlank { "Select group" },
+                            items = groups.map { it.id to it.name },
+                            onSelect = { id, name -> viewModel.selectKgmaGroup(id, name) }
+                        )
+
+                        Button(
+                            onClick = { viewModel.fetchKgmaAndSwitchLayout() },
+                            enabled = !isBusy && sources.kgma.groupId.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Sync, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Fetch & Show Today + 2 Days")
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Auto-refresh website", style = MaterialTheme.typography.bodyMedium)
+                            Switch(
+                                checked = sources.autoSyncEnabled,
+                                onCheckedChange = { viewModel.setAutoSync(it, sources.syncIntervalMinutes) }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -619,5 +724,47 @@ fun CalendarsScreen(viewModel: MainViewModel) {
                 TextButton(onClick = { showLocalEventsDialog = false }) { Text("Done") }
             }
         )
+    }
+}
+
+@Composable
+private fun DropdownSelector(
+    label: String,
+    selectedText: String,
+    items: List<Pair<String, String>>,
+    onSelect: (id: String, name: String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = selectedText,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = true }
+        )
+        // Transparent overlay to ensure taps anywhere on the read-only field open the menu
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable { expanded = true }
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            items.forEach { (id, name) ->
+                DropdownMenuItem(
+                    text = { Text(name) },
+                    onClick = {
+                        expanded = false
+                        onSelect(id, name)
+                    }
+                )
+            }
+        }
     }
 }

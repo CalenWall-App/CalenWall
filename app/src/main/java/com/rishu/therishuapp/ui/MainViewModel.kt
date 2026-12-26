@@ -9,12 +9,15 @@ import com.rishu.therishuapp.model.CalDavAccountConfig
 import com.rishu.therishuapp.model.CalendarEvent
 import com.rishu.therishuapp.model.CalendarSourcesConfig
 import com.rishu.therishuapp.model.IcalFeedConfig
+import com.rishu.therishuapp.model.KgmaSourceConfig
 import com.rishu.therishuapp.model.SyncStatus
 import com.rishu.therishuapp.model.WallpaperConfig
+import com.rishu.therishuapp.model.WallpaperLayoutMode
 import com.rishu.therishuapp.renderer.ScheduleWallpaperRenderer
 import com.rishu.therishuapp.renderer.WallpaperApplier
 import com.rishu.therishuapp.sync.CalendarSyncRepository
 import com.rishu.therishuapp.sync.DeviceCalendarInfo
+import com.rishu.therishuapp.sync.KgmaDirectory
 import com.rishu.therishuapp.sync.WallpaperSyncWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -64,6 +67,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
+
+    private val _kgmaDirectory = MutableStateFlow<KgmaDirectory?>(null)
+    val kgmaDirectory: StateFlow<KgmaDirectory?> = _kgmaDirectory.asStateFlow()
+
+    private val _isLoadingKgma = MutableStateFlow(false)
+    val isLoadingKgma: StateFlow<Boolean> = _isLoadingKgma.asStateFlow()
 
     @OptIn(FlowPreview::class)
     private fun startPreviewRenderer() {
@@ -341,6 +350,89 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(autoSyncEnabled = enabled, syncIntervalMinutes = intervalMinutes)
             }
             WallpaperSyncWorker.schedule(getApplication(), enabled, intervalMinutes, offline)
+        }
+    }
+
+    fun loadKgmaDirectory() {
+        if (_isLoadingKgma.value) return
+        viewModelScope.launch {
+            _isLoadingKgma.value = true
+            runCatching { syncRepo.kgmaSource.fetchDirectory() }
+                .onSuccess { dir ->
+                    _kgmaDirectory.value = dir
+                    val cur = calendarSources.value.kgma
+                    if (cur.facultyId.isBlank() && dir.faculties.isNotEmpty()) {
+                        val firstFac = dir.faculties.first()
+                        val firstCourse = dir.coursesByFaculty[firstFac.id]?.firstOrNull().orEmpty()
+                        val firstGroup = dir.groupsByFacultyCourse[firstFac.id]?.get(firstCourse)?.firstOrNull()
+                        updateKgmaConfig {
+                            it.copy(
+                                facultyId = firstFac.id,
+                                facultyName = firstFac.name,
+                                course = firstCourse,
+                                groupId = firstGroup?.id.orEmpty(),
+                                groupName = firstGroup?.name.orEmpty()
+                            )
+                        }
+                    }
+                }
+                .onFailure { err ->
+                    _statusMessage.value = "Failed to load KGMA streams: ${err.message}"
+                }
+            _isLoadingKgma.value = false
+        }
+    }
+
+    fun updateKgmaConfig(transform: (KgmaSourceConfig) -> KgmaSourceConfig) {
+        viewModelScope.launch {
+            prefs.updateCalendarSources { src ->
+                src.copy(kgma = transform(src.kgma))
+            }
+        }
+    }
+
+    fun setKgmaEnabled(enabled: Boolean) {
+        updateKgmaConfig { it.copy(enabled = enabled) }
+        if (enabled && _kgmaDirectory.value == null) {
+            loadKgmaDirectory()
+        }
+    }
+
+    fun selectKgmaFaculty(facultyId: String, facultyName: String) {
+        val dir = _kgmaDirectory.value
+        val firstCourse = dir?.coursesByFaculty?.get(facultyId)?.firstOrNull().orEmpty()
+        val firstGroup = dir?.groupsByFacultyCourse?.get(facultyId)?.get(firstCourse)?.firstOrNull()
+        updateKgmaConfig {
+            it.copy(
+                facultyId = facultyId,
+                facultyName = facultyName,
+                course = firstCourse,
+                groupId = firstGroup?.id.orEmpty(),
+                groupName = firstGroup?.name.orEmpty()
+            )
+        }
+    }
+
+    fun selectKgmaCourse(course: String) {
+        val facId = calendarSources.value.kgma.facultyId
+        val firstGroup = _kgmaDirectory.value?.groupsByFacultyCourse?.get(facId)?.get(course)?.firstOrNull()
+        updateKgmaConfig {
+            it.copy(
+                course = course,
+                groupId = firstGroup?.id.orEmpty(),
+                groupName = firstGroup?.name.orEmpty()
+            )
+        }
+    }
+
+    fun selectKgmaGroup(groupId: String, groupName: String) {
+        updateKgmaConfig { it.copy(groupId = groupId, groupName = groupName) }
+    }
+
+    fun fetchKgmaAndSwitchLayout() {
+        viewModelScope.launch {
+            updateConfig { it.copy(layoutMode = WallpaperLayoutMode.THREE_DAY_CARDS) }
+            syncAndApply(applyWallpaper = false)
         }
     }
 }

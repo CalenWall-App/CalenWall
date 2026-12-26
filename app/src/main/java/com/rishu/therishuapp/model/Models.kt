@@ -16,8 +16,16 @@ data class CalendarEvent(
     val isBreak: Boolean = false,
     val colorHex: String? = null,
     val sourceId: String = "sample",
-    val sourceName: String = "Sample"
+    val sourceName: String = "Sample",
+    val dateIso: String? = null,
+    val lessonType: String = ""
 )
+
+@Serializable
+enum class WallpaperLayoutMode(val label: String) {
+    WEEKLY_GRID("Weekly Grid"),
+    THREE_DAY_CARDS("Today + 2 Days (Bars)")
+}
 
 @Serializable
 enum class BackgroundType {
@@ -54,6 +62,7 @@ data class WallpaperConfig(
     val backgroundDimAlpha: Float = 0.25f,
 
     val daysRange: DaysRange = DaysRange.MON_FRI,
+    val layoutMode: WallpaperLayoutMode = WallpaperLayoutMode.WEEKLY_GRID,
     val startHour: Int = 8,
     val endHour: Int = 17,
     val autoFitHours: Boolean = true,
@@ -102,6 +111,16 @@ data class CalDavAccountConfig(
 )
 
 @Serializable
+data class KgmaSourceConfig(
+    val enabled: Boolean = false,
+    val facultyId: String = "",
+    val facultyName: String = "",
+    val course: String = "",
+    val groupId: String = "",
+    val groupName: String = ""
+)
+
+@Serializable
 data class CalendarSourcesConfig(
     val offlineModeOnly: Boolean = false,
     val useLocalInAppCalendar: Boolean = false,
@@ -112,6 +131,7 @@ data class CalendarSourcesConfig(
     val useGoogleRestApi: Boolean = false,
     val icalFeeds: List<IcalFeedConfig> = emptyList(),
     val calDavAccounts: List<CalDavAccountConfig> = emptyList(),
+    val kgma: KgmaSourceConfig = KgmaSourceConfig(),
     val autoSyncEnabled: Boolean = false,
     val syncIntervalMinutes: Long = 60L
 )
