@@ -154,12 +154,15 @@ fun CustomizeScreen(viewModel: MainViewModel) {
                 displayValue = "${config.boxCornerRadiusDp.roundToInt()}dp",
                 onValueChange = { v -> viewModel.updateConfig { it.copy(boxCornerRadiusDp = v) } }
             )
-            SliderRow(
-                label = "Box Font Size",
+            FontSizeRow(
+                label = "Event / Box Font Size",
                 value = config.boxFontSizeScale,
-                valueRange = 0.7f..1.4f,
-                displayValue = "${(config.boxFontSizeScale * 100).roundToInt()}%",
                 onValueChange = { v -> viewModel.updateConfig { it.copy(boxFontSizeScale = v) } }
+            )
+            FontSizeRow(
+                label = "Title & Labels Font Size",
+                value = config.headerFontSizeScale,
+                onValueChange = { v -> viewModel.updateConfig { it.copy(headerFontSizeScale = v) } }
             )
 
             ToggleRow(
@@ -304,6 +307,37 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
             Spacer(modifier = Modifier.height(10.dp))
             content()
         }
+    }
+}
+
+@Composable
+private fun FontSizeRow(
+    label: String,
+    value: Float,
+    onValueChange: (Float) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { onValueChange((value - 0.1f).coerceIn(0.6f, 1.8f)) }) {
+                    Text("−")
+                }
+                Text(
+                    "${(value * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                TextButton(onClick = { onValueChange((value + 0.1f).coerceIn(0.6f, 1.8f)) }) {
+                    Text("+")
+                }
+            }
+        }
+        Slider(value = value, onValueChange = onValueChange, valueRange = 0.6f..1.8f)
     }
 }
 

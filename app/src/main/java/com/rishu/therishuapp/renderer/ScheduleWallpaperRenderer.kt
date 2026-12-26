@@ -72,11 +72,13 @@ object ScheduleWallpaperRenderer {
 
         var cursorY = topMargin
 
+        val headerScale = config.headerFontSizeScale.coerceIn(0.6f, 1.8f)
+
         // 2. Title & Subtitle
         if (config.showTitle && config.title.isNotBlank()) {
             val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = parseColorSafe(config.headerColorHex, "#4E6851")
-                textSize = 96f * scale
+                textSize = 96f * scale * headerScale
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
                 letterSpacing = -0.02f
@@ -90,7 +92,7 @@ object ScheduleWallpaperRenderer {
         if (config.showSubtitle && config.subtitle.isNotBlank()) {
             val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = parseColorSafe(config.timeLabelColorHex, "#4A5568")
-                textSize = 28f * scale
+                textSize = 28f * scale * headerScale
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
                 letterSpacing = 0.14f
@@ -144,7 +146,7 @@ object ScheduleWallpaperRenderer {
 
         val dayHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = parseColorSafe(config.dayHeaderColorHex, "#64748B")
-            textSize = 24f * scale
+            textSize = 24f * scale * headerScale
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
             letterSpacing = 0.08f
@@ -174,7 +176,7 @@ object ScheduleWallpaperRenderer {
         }
         val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = parseColorSafe(config.timeLabelColorHex, "#4A5568")
-            textSize = 24f * scale
+            textSize = 24f * scale * headerScale
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
             textAlign = Paint.Align.RIGHT
         }
@@ -265,9 +267,10 @@ object ScheduleWallpaperRenderer {
         scale: Float
     ) {
         if (config.showFooter && config.footer.isNotBlank()) {
+            val headerScale = config.headerFontSizeScale.coerceIn(0.6f, 1.8f)
             val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = parseColorSafe(config.timeLabelColorHex, "#4A5568")
-                textSize = 24f * scale
+                textSize = 24f * scale * headerScale
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
                 letterSpacing = 0.14f
@@ -323,9 +326,10 @@ object ScheduleWallpaperRenderer {
 
         val cornerRadius = config.boxCornerRadiusDp * 2.5f * scale
         val boxAlphaInt = (config.boxAlpha.coerceIn(0.15f, 1.0f) * 255).toInt()
+        val headerScale = config.headerFontSizeScale.coerceIn(0.6f, 1.8f)
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = parseColorSafe(config.headerColorHex, "#4E6851")
-            textSize = 24f * scale
+            textSize = 24f * scale * headerScale
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             letterSpacing = 0.08f
         }
@@ -539,7 +543,7 @@ object ScheduleWallpaperRenderer {
             }
         }
         val combinedText = lines.joinToString("\n")
-        val baseSize = (if (event.isBreak) 21f else 20f) * scale * fontScale.coerceIn(0.65f, 1.5f)
+        val baseSize = (if (event.isBreak) 21f else 20f) * scale * fontScale.coerceIn(0.60f, 1.8f)
 
         val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textColor

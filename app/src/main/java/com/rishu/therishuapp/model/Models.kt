@@ -80,6 +80,7 @@ data class WallpaperConfig(
     val boxAlpha: Float = 0.96f,
     val boxCornerRadiusDp: Float = 12f,
     val boxFontSizeScale: Float = 1.0f,
+    val headerFontSizeScale: Float = 1.0f,
     val showLocation: Boolean = true,
     val showTimeInBox: Boolean = false,
     val useEventColors: Boolean = false,
