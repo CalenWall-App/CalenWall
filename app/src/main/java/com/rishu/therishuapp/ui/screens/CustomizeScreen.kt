@@ -262,7 +262,7 @@ fun CustomizeScreen(viewModel: MainViewModel) {
             SliderRow(
                 label = "Top Position (Below Clock)",
                 value = config.topPaddingRatio,
-                valueRange = 0.03f..0.60f,
+                valueRange = 0.03f..0.85f,
                 displayValue = "${(config.topPaddingRatio * 100).roundToInt()}%",
                 onValueChange = { v -> viewModel.updateConfig { it.copy(topPaddingRatio = v) } }
             )

@@ -90,7 +90,7 @@ fun PreviewScreen(viewModel: MainViewModel) {
                         val deltaRatio = dragAmount.y / previewHeightPx
                         viewModel.updateConfig { cur ->
                             cur.copy(
-                                topPaddingRatio = (cur.topPaddingRatio + deltaRatio).coerceIn(0.03f, 0.60f)
+                                topPaddingRatio = (cur.topPaddingRatio + deltaRatio).coerceIn(0.03f, 0.85f)
                             )
                         }
                     }

@@ -66,57 +66,69 @@ object ScheduleWallpaperRenderer {
         canvas.save()
         canvas.scale(contentScale, contentScale, width / 2f, height / 2f)
 
-        val topMargin = height * config.topPaddingRatio.coerceIn(0.03f, 0.62f)
+        val topMargin = height * config.topPaddingRatio.coerceIn(0.03f, 0.85f)
         val bottomMargin = height * config.bottomPaddingRatio.coerceIn(0.02f, 0.35f)
         val sidePadding = 56f * scale
-
-        var cursorY = topMargin
-
         val headerScale = config.headerFontSizeScale.coerceIn(0.6f, 1.8f)
 
-        // 2. Title & Subtitle
-        if (config.showTitle && config.title.isNotBlank()) {
-            val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        // Pre-measure Title & Subtitle height so we can clamp topMargin cleanly at the bottom
+        val titlePaint = if (config.showTitle && config.title.isNotBlank()) {
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = parseColorSafe(config.headerColorHex, "#4E6851")
                 textSize = 96f * scale * headerScale
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
                 letterSpacing = -0.02f
             }
-            val fm = titlePaint.fontMetrics
-            cursorY += (-fm.ascent)
-            canvas.drawText(config.title, width / 2f, cursorY, titlePaint)
-            cursorY += fm.descent + 12f * scale
-        }
-
-        if (config.showSubtitle && config.subtitle.isNotBlank()) {
-            val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        } else null
+        val subPaint = if (config.showSubtitle && config.subtitle.isNotBlank()) {
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = parseColorSafe(config.timeLabelColorHex, "#4A5568")
                 textSize = 28f * scale * headerScale
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
                 textAlign = Paint.Align.CENTER
                 letterSpacing = 0.14f
             }
+        } else null
+
+        var titleBlockHeight = 0f
+        if (titlePaint != null) {
+            val fm = titlePaint.fontMetrics
+            titleBlockHeight += (-fm.ascent) + fm.descent + 12f * scale
+        }
+        if (subPaint != null) {
             val fm = subPaint.fontMetrics
-            cursorY += (-fm.ascent)
-            canvas.drawText(config.subtitle.uppercase(), width / 2f, cursorY, subPaint)
-            cursorY += fm.descent + 36f * scale
+            titleBlockHeight += (-fm.ascent) + fm.descent + 36f * scale
         } else {
-            cursorY += 20f * scale
+            titleBlockHeight += 20f * scale
         }
 
-        // 3. Footer reservation
         val footerHeight = if (config.showFooter && config.footer.isNotBlank()) 56f * scale else 0f
         val gridBottom = height - bottomMargin - footerHeight
 
         if (config.layoutMode == WallpaperLayoutMode.THREE_DAY_CARDS) {
+            val maxBlockHeight = (gridBottom - height * 0.03f).coerceAtLeast(160f * scale)
+            val barsAvail = (maxBlockHeight - titleBlockHeight).coerceAtLeast(120f * scale)
+            val measuredBarsH = measureThreeDayBarsHeight(
+                config = config,
+                events = events,
+                left = sidePadding,
+                right = width - sidePadding,
+                maxAvailable = barsAvail,
+                scale = scale
+            )
+            val totalBlockH = titleBlockHeight + measuredBarsH
+            val maxTop = (gridBottom - totalBlockH).coerceAtLeast(height * 0.03f)
+            val clampedTop = topMargin.coerceAtMost(maxTop)
+
+            val barsTopY = drawTitleAndSubtitle(canvas, config, width, clampedTop, scale, titlePaint, subPaint)
             drawThreeDayBars(
                 canvas = canvas,
                 config = config,
                 events = events,
                 left = sidePadding,
                 right = width - sidePadding,
-                top = cursorY,
+                top = barsTopY,
                 bottom = gridBottom,
                 scale = scale
             )
@@ -137,6 +149,14 @@ object ScheduleWallpaperRenderer {
             startHour = min(startHour, minEventHour).coerceIn(0, 22)
             endHour = max(endHour, maxEventHour).coerceIn(startHour + 1, 24)
         }
+
+        // Clamp topMargin for Weekly Grid so the schedule stops cleanly at gridBottom
+        val totalHours = (endHour - startHour).coerceAtLeast(1)
+        val dayHeaderBlockH = (28f + 18f + 28f) * scale
+        val minGridH = (totalHours * 38f * scale).coerceAtMost((gridBottom - titleBlockHeight - dayHeaderBlockH).coerceAtLeast(140f * scale))
+        val maxGridTopMargin = (gridBottom - titleBlockHeight - dayHeaderBlockH - minGridH).coerceAtLeast(height * 0.03f)
+        val clampedGridTopMargin = topMargin.coerceAtMost(maxGridTopMargin)
+        var cursorY = drawTitleAndSubtitle(canvas, config, width, clampedGridTopMargin, scale, titlePaint, subPaint)
 
         // 5. Day headers
         val timeColWidth = 112f * scale
@@ -167,7 +187,6 @@ object ScheduleWallpaperRenderer {
 
         // 6. Hour grid & labels
         val gridTop = headerLineY + 28f * scale
-        val totalHours = (endHour - startHour).coerceAtLeast(1)
         val hourHeight = ((gridBottom - gridTop) / totalHours).coerceAtLeast(24f * scale)
 
         val gridLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -261,6 +280,90 @@ object ScheduleWallpaperRenderer {
 
         canvas.restore()
         return bitmap
+    }
+
+    private fun drawTitleAndSubtitle(
+        canvas: Canvas,
+        config: WallpaperConfig,
+        width: Int,
+        startY: Float,
+        scale: Float,
+        titlePaint: TextPaint?,
+        subPaint: TextPaint?
+    ): Float {
+        var cursorY = startY
+        if (titlePaint != null) {
+            val fm = titlePaint.fontMetrics
+            cursorY += (-fm.ascent)
+            canvas.drawText(config.title, width / 2f, cursorY, titlePaint)
+            cursorY += fm.descent + 12f * scale
+        }
+        if (subPaint != null) {
+            val fm = subPaint.fontMetrics
+            cursorY += (-fm.ascent)
+            canvas.drawText(config.subtitle.uppercase(), width / 2f, cursorY, subPaint)
+            cursorY += fm.descent + 36f * scale
+        } else {
+            cursorY += 20f * scale
+        }
+        return cursorY
+    }
+
+    private fun measureThreeDayBarsHeight(
+        config: WallpaperConfig,
+        events: List<CalendarEvent>,
+        left: Float,
+        right: Float,
+        maxAvailable: Float,
+        scale: Float
+    ): Float {
+        val today = LocalDate.now()
+        val fontScale = config.boxFontSizeScale.coerceIn(0.60f, 1.8f)
+        val timeColW = 146f * scale * fontScale.coerceIn(0.85f, 1.35f)
+        val detailsWidth = ((right - left) - timeColW - 36f * scale).toInt().coerceAtLeast(40)
+        val barGap = 10f * scale
+        val dayGap = 18f * scale
+
+        val dayBuckets = (0L..2L).map { offset ->
+            val date = today.plusDays(offset)
+            val dateIso = date.toString()
+            events.filter { ev ->
+                if (ev.dateIso != null) ev.dateIso == dateIso
+                else ev.dayOfWeek == date.dayOfWeek.value
+            }
+        }
+        val totalSlots = dayBuckets.sumOf { it.size.coerceAtLeast(1) }
+        val dayHeadersHeight = dayBuckets.size * (46f * scale)
+        val baseBarHeight = ((maxAvailable - dayHeadersHeight).coerceAtLeast(180f * scale) / totalSlots - barGap)
+            .coerceIn(58f * scale, 118f * scale)
+
+        var totalH = 0f
+        for (dayEvents in dayBuckets) {
+            totalH += 44f * scale
+            if (dayEvents.isEmpty()) {
+                totalH += baseBarHeight * 0.72f + dayGap
+            } else {
+                for (ev in dayEvents) {
+                    val subLine = buildList {
+                        if (ev.lessonType.isNotBlank()) add(ev.lessonType)
+                        if (config.showLocation && ev.location.isNotBlank()) add(ev.location)
+                    }.joinToString(" • ")
+                    val bodyText = if (subLine.isNotBlank()) "${ev.title}\n$subLine" else ev.title
+                    val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                        textSize = 23f * scale * fontScale
+                        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    }
+                    val bodyLayout = StaticLayout.Builder
+                        .obtain(bodyText, 0, bodyText.length, bodyPaint, detailsWidth)
+                        .setMaxLines(4)
+                        .build()
+                    val neededH = max(baseBarHeight, bodyLayout.height + 24f * scale)
+                    totalH += neededH + barGap
+                }
+                totalH += (dayGap - barGap).coerceAtLeast(4f * scale)
+            }
+        }
+        return totalH.coerceAtMost(maxAvailable)
     }
 
     private fun drawFooter(
